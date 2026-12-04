@@ -3,6 +3,10 @@
 La version en ligne s'affiche en haut à droite de l'admin, en pied de page
 (avec le commit et la date du déploiement) et sur https://cadavreexquis.schwaller.art/version.php
 
+## 1.15.0 – 04/12/2026
+- Admin > Invitations : champ **« Inviter une personne »** (mail, prénom / nom / club facultatifs) pour inviter une seule adresse,
+  ancienne ou nouvelle ; une nouvelle personne est ajoutée à « Anciens participants ». L'invitation passe par la file d'envoi.
+
 ## 1.14.0 – 18/11/2026
 - **3 chances** : sans photo 2 jours après la date limite (`auto_passer_jours`), le participant sort de sa chaîne
   (qui continue avec le suivant) et est remis en fin de liste d'attente pour une **autre** chaîne ;

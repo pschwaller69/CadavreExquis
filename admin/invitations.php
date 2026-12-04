@@ -37,6 +37,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
                 flash("$ok invitation(s) mise(s) en file d'envoi : la tâche cron les envoie une par une, fin estimée " . fin_estimee_file() . '. Suivi dans Mails.');
                 break;
+            case 'inviter_un':
+                $mail = mb_strtolower(post('mail'));
+                if (!filter_var($mail, FILTER_VALIDATE_EMAIL)) throw new RuntimeException('Adresse mail invalide.');
+                if (qv('SELECT COUNT(*) FROM participants WHERE edition_id = ? AND mail = ?', [$eid, $mail])) throw new RuntimeException("$mail est déjà inscrit(e) à cette édition.");
+                if (qv('SELECT COUNT(*) FROM participants WHERE mail = ? AND ne_plus_inviter = 1', [$mail])) throw new RuntimeException("$mail a demandé à ne plus être invité(e) (bouton « Réinviter » dans la liste pour lever le blocage).");
+                $p = q1('SELECT * FROM participants WHERE mail = ? ORDER BY id DESC LIMIT 1', [$mail]);
+                if (!$p) { // nouvelle personne : rangée dans « Anciens participants » (carnet d'adresses)
+                    $p = inscrire(edition_archives(), post('nom'), post('prenom'), $mail, post('club'), false)['participant'];
+                }
+                $p['edition_id'] = $eid;
+                if (!mettre_en_file('invitation', $mail, vars_mail($p), trim($p['prenom'] . ' ' . $p['nom']))) throw new RuntimeException('Modèle de mail « invitation » introuvable.');
+                insert('invitations', ['edition_id' => $eid, 'mail' => $mail, 'date_envoi' => now()]);
+                flash("Invitation pour $mail mise en file d'envoi, départ estimé " . fin_estimee_file() . '.');
+                break;
             case 'stop':
                 q('UPDATE participants SET ne_plus_inviter = 1 WHERE mail = ?', [mb_strtolower(post('mail'))]);
                 flash(post('mail') . ' ne sera plus invité.');
@@ -109,6 +123,16 @@ entete('Invitations', 'invitations');
     <pre style="white-space:pre-wrap;font:inherit;color:#cfcfdb;margin:0"><?= h(remplir($mod['corps'] ?? '', ['prenom' => 'Prénom', 'edition' => $ed['nom'], 'delai' => cfg('delai_jours'), 'site' => url()])) ?></pre>
     <p><a href="mails.php#invitation">Modifier ce modèle</a></p>
   </div>
+  <div>
+  <form method="post" class="form panneau" style="margin-bottom:1rem" onsubmit="this.querySelector('button').disabled=true"><?= csrf_field() ?><input type="hidden" name="action" value="inviter_un">
+    <h2 style="margin:0">Inviter une personne</h2>
+    <input type="email" name="mail" placeholder="Adresse mail" required>
+    <div class="deux-col" style="gap:.5rem"><input name="prenom" placeholder="Prénom (facultatif)"><input name="nom" placeholder="Nom (facultatif)"></div>
+    <input name="club" placeholder="Club (facultatif)">
+    <button class="btn">✉ Inviter</button>
+    <p class="petit" style="margin:0">Pour un ancien participant, ses nom, prénom et club sont repris automatiquement.
+      Une nouvelle personne est ajoutée à « Anciens participants ».</p>
+  </form>
   <form method="post" enctype="multipart/form-data" class="form panneau"><?= csrf_field() ?><input type="hidden" name="action" value="import">
     <h2 style="margin:0">Importer d'anciens participants</h2>
     <p class="petit" style="margin:0">CSV avec en-tête Nom ; Prenom ; Mail ; Club (par ex. l'export de l'ancien logiciel).
@@ -117,6 +141,7 @@ entete('Invitations', 'invitations');
     <button class="btn sec">Importer</button>
     <p class="petit" style="margin:0">Les participants des éditions précédentes faites dans cette appli apparaissent automatiquement.</p>
   </form>
+  </div>
 </div>
 
 <h2>Destinataires (<?= count($liste) ?> adresses, <?= count($a_inviter) ?> à inviter)</h2>
